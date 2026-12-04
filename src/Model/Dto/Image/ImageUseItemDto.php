@@ -6,6 +6,7 @@ namespace AnzuSystems\CoreDamBundle\Model\Dto\Image;
 
 use AnzuSystems\CommonBundle\Exception\ValidationException;
 use AnzuSystems\CommonBundle\Validator\Constraints as BaseAppAssert;
+use AnzuSystems\CoreDamBundle\App;
 use AnzuSystems\CoreDamBundle\Entity\AssetLicence;
 use AnzuSystems\CoreDamBundle\Entity\ImageFile;
 use AnzuSystems\CoreDamBundle\Validator\Constraints as AppAssert;
@@ -32,6 +33,13 @@ final class ImageUseItemDto
 
     #[Serialize]
     private bool $forceTakeOver = false;
+
+    /**
+     * Description the caller shows with the image. A new take over copy gets it instead of the description of the
+     * source; a copy that exists already keeps its own, it may have been edited.
+     */
+    #[Serialize]
+    private string $description = App::EMPTY_STRING;
 
     public function __construct()
     {
@@ -70,6 +78,18 @@ final class ImageUseItemDto
     public function setForceTakeOver(bool $forceTakeOver): self
     {
         $this->forceTakeOver = $forceTakeOver;
+
+        return $this;
+    }
+
+    public function getDescription(): string
+    {
+        return $this->description;
+    }
+
+    public function setDescription(string $description): self
+    {
+        $this->description = $description;
 
         return $this;
     }

@@ -6,9 +6,11 @@ namespace AnzuSystems\CoreDamBundle\Domain\Image;
 
 use AnzuSystems\CommonBundle\Exception\ValidationException;
 use AnzuSystems\CommonBundle\Traits\ValidatorAwareTrait;
+use AnzuSystems\CoreDamBundle\App;
 use AnzuSystems\CoreDamBundle\Domain\Asset\AssetManager;
 use AnzuSystems\CoreDamBundle\Domain\Asset\AssetPropertiesRefresher;
 use AnzuSystems\CoreDamBundle\Domain\AssetFile\AssetFileManager;
+use AnzuSystems\CoreDamBundle\Domain\AssetMetadata\IndexBuilder\StringIndexBuilder;
 use AnzuSystems\CoreDamBundle\Entity\Asset;
 use AnzuSystems\CoreDamBundle\Entity\AssetFile;
 use AnzuSystems\CoreDamBundle\Entity\AssetLicence;
@@ -179,26 +181,26 @@ final class ImageUseFacade
             throw new ForbiddenOperationException(ForbiddenOperationException::LICENCE_MANUAL_UPLOAD_DISABLED);
         }
 
-        return $this->copyToLicence($source, $targetLicence);
+        return $this->copyToLicence($source, $targetLicence, $item->getDescription());
     }
 
     /**
      * @throws Throwable
      */
-    private function copyToLicence(ImageFile $source, AssetLicence $targetLicence): ImageUseResolution
+    private function copyToLicence(ImageFile $source, AssetLicence $targetLicence, string $description): ImageUseResolution
     {
         $copyDto = (new ImageCopyDto())
             ->setAsset($source->getAsset())
             ->setTargetAssetLicence($targetLicence);
 
-        return $this->finishCopy($this->imageCopyFacade->prepareTakeOver($copyDto), $source);
+        return $this->finishCopy($this->imageCopyFacade->prepareTakeOver($copyDto), $source, $description);
     }
 
     /**
      * @throws ForbiddenOperationException
      * @throws Throwable
      */
-    private function finishCopy(AssetFileCopyResultDto $prepared, ImageFile $source): ImageUseResolution
+    private function finishCopy(AssetFileCopyResultDto $prepared, ImageFile $source, string $description): ImageUseResolution
     {
         $targetAsset = $prepared->getTargetAsset();
         $targetMainFile = $prepared->getTargetMainFile();
@@ -215,6 +217,10 @@ final class ImageUseFacade
         }
 
         $this->imageCopyFacade->copyAssetSlots($source->getAsset(), $targetAsset);
+        $description = trim($description);
+        if (App::EMPTY_STRING !== $description) {
+            $targetAsset->getMetadata()->addCustomDataValue(StringIndexBuilder::DESCRIPTION_KEY, $description);
+        }
         $this->assetPropertiesRefresher->refreshProperties($targetAsset);
         $this->assetManager->updateExisting(asset: $targetAsset, trackModification: false);
 
