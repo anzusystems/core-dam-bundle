@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Features
+* Add #87094 `sourceCrop {x, y, width, height}` (pixels of the original) to `POST /api/sys/v1/asset-file/from-url` (`AssetFileSysUrlCreateDto`, `AssetFileSysSourceCropDto`): a new image gets its default region of interest from it. A file found by its URL or checksum keeps its region of interest. A crop outside the image or otherwise invalid keeps the default region of interest and logs a warning (`DamLogger::NAMESPACE_IMAGE_ROI`), the import does not fail. A caller that does not send it works as before
 * Add #87963 `description` to the items of `POST /api/sys/v1/image/use` (`ImageUseItemDto`, default `''`): a new take over copy gets it as `customData.description` (trimmed) instead of the description of the source, before its display title is computed. A copy that already exists in the target licence keeps its own description, and an empty one leaves the description of the source on the copy. A caller that does not send it works as before
 * Add #87709 `Author::$badge` (`author.badge VARCHAR(8) DEFAULT ''`, up to 4 characters A-Z0-9 as the licence badge; hosts need a migration) and `sources` in the asset list (`AssetAdmListDto`), loaded with the list query
 * Add #87708 `Author::$priority` (`author.priority INT UNSIGNED DEFAULT 0`, 0 to 100000, higher first; hosts need a migration): the admin sorts the names of a credit by it, the bundle only stores it

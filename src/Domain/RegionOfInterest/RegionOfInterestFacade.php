@@ -11,6 +11,8 @@ use AnzuSystems\CoreDamBundle\Domain\Image\ImageManager;
 use AnzuSystems\CoreDamBundle\Entity\ImageFile;
 use AnzuSystems\CoreDamBundle\Entity\RegionOfInterest;
 use AnzuSystems\CoreDamBundle\Event\ManipulatedImageEvent;
+use AnzuSystems\CoreDamBundle\Logger\DamLogger;
+use AnzuSystems\CoreDamBundle\Model\Dto\AssetFile\AssetFileSysSourceCropDto;
 use AnzuSystems\CoreDamBundle\Model\Dto\RegionOfInterest\RegionOfInterestAdmDetailDto;
 use AnzuSystems\CoreDamBundle\Traits\EventDispatcherAwareTrait;
 
@@ -19,10 +21,13 @@ class RegionOfInterestFacade
     use ValidatorAwareTrait;
     use EventDispatcherAwareTrait;
 
+    private const int PERCENTAGE_PRECISION = 1_000_000;
+
     public function __construct(
         private readonly RegionOfInterestManager $regionOfInterestManager,
         private readonly RegionOfInterestFactory $regionOfInterestFactory,
         private readonly ImageManager $imageManager,
+        private readonly DamLogger $damLogger,
     ) {
     }
 
@@ -56,6 +61,44 @@ class RegionOfInterestFacade
         return $regionOfInterest;
     }
 
+    public function updateDefaultFromSourceCrop(ImageFile $imageFile, AssetFileSysSourceCropDto $sourceCrop): void
+    {
+        $defaultRoi = $imageFile->getRegionsOfInterest()
+            ->filter(static fn (RegionOfInterest $roi): bool => RegionOfInterest::FIRST_ROI_POSITION === $roi->getPosition())
+            ->first();
+        $imageAttributes = $imageFile->getImageAttributes();
+        if (false === ($defaultRoi instanceof RegionOfInterest)
+            || $imageAttributes->getWidth() <= App::ZERO
+            || $imageAttributes->getHeight() <= App::ZERO
+        ) {
+            return;
+        }
+
+        $roiDto = RegionOfInterestAdmDetailDto::getInstance($defaultRoi)
+            ->setPointX($sourceCrop->getX())
+            ->setPointY($sourceCrop->getY())
+            ->setPercentageWidth($this->toPercentage($sourceCrop->getWidth(), $imageAttributes->getWidth()))
+            ->setPercentageHeight($this->toPercentage($sourceCrop->getHeight(), $imageAttributes->getHeight()));
+
+        try {
+            $this->validator->validate($roiDto);
+        } catch (ValidationException) {
+            $this->damLogger->warning(DamLogger::NAMESPACE_IMAGE_ROI, 'Source crop rejected, default region of interest kept', [
+                'imageId' => (string) $imageFile->getId(),
+                'x' => $sourceCrop->getX(),
+                'y' => $sourceCrop->getY(),
+                'width' => $sourceCrop->getWidth(),
+                'height' => $sourceCrop->getHeight(),
+                'imageWidth' => $imageAttributes->getWidth(),
+                'imageHeight' => $imageAttributes->getHeight(),
+            ]);
+
+            return;
+        }
+
+        $this->regionOfInterestManager->update($defaultRoi, $roiDto);
+    }
+
     public function delete(RegionOfInterest $regionOfInterest): bool
     {
         $event = $this->createEvent($regionOfInterest);
@@ -78,6 +121,11 @@ class RegionOfInterestFacade
             roiPositions: [$regionOfInterest->getPosition()],
             extSystem: $regionOfInterest->getImage()->getExtSystem()->getSlug()
         ));
+    }
+
+    private function toPercentage(int $pixels, int $total): float
+    {
+        return floor($pixels / $total * self::PERCENTAGE_PRECISION) / self::PERCENTAGE_PRECISION;
     }
 
     /**

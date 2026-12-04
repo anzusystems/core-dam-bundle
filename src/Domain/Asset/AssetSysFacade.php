@@ -12,6 +12,7 @@ use AnzuSystems\CoreDamBundle\Domain\AssetMetadata\AssetMetadataManager;
 use AnzuSystems\CoreDamBundle\Domain\Author\AuthorProvider;
 use AnzuSystems\CoreDamBundle\Domain\Image\ImageDownloadFacade;
 use AnzuSystems\CoreDamBundle\Domain\Keyword\KeywordProvider;
+use AnzuSystems\CoreDamBundle\Domain\RegionOfInterest\RegionOfInterestFacade;
 use AnzuSystems\CoreDamBundle\Domain\Video\VideoDistributionFacade;
 use AnzuSystems\CoreDamBundle\Domain\Video\VideoDownloadFacade;
 use AnzuSystems\CoreDamBundle\Entity\AssetFile;
@@ -27,6 +28,7 @@ use AnzuSystems\CoreDamBundle\Messenger\Message\AssetRefreshPropertiesMessage;
 use AnzuSystems\CoreDamBundle\Messenger\Message\VideoFileChangeStateMessage;
 use AnzuSystems\CoreDamBundle\Model\Dto\AssetFile\AbstractAssetFileSysDto;
 use AnzuSystems\CoreDamBundle\Model\Dto\AssetFile\AssetFileSysPathCreateDto;
+use AnzuSystems\CoreDamBundle\Model\Dto\AssetFile\AssetFileSysSourceCropDto;
 use AnzuSystems\CoreDamBundle\Model\Dto\AssetFile\AssetFileSysUrlCreateDto;
 use AnzuSystems\CoreDamBundle\Model\Dto\AssetFile\VideoFileSysUrlCreateDto;
 use AnzuSystems\CoreDamBundle\Model\Enum\AssetFileProcessStatus;
@@ -58,6 +60,7 @@ final class AssetSysFacade
         private readonly ImageFileRepository $imageFileRepository,
         private readonly VideoFileRepository $videoFileRepository,
         private readonly VideoDistributionFacade $videoDistributionFacade,
+        private readonly RegionOfInterestFacade $regionOfInterestFacade,
     ) {
     }
 
@@ -103,6 +106,7 @@ final class AssetSysFacade
             // The route needs a processed file, so it is made after the download; a dedup hit or the origin
             // of a duplicate is an existing file and keeps its routes.
             if ($createdFile === $assetFile) {
+                $this->setupRegionOfInterest($assetFile, $dto);
                 $this->makePublicIfRequested($assetFile, $dto);
             }
 
@@ -262,6 +266,14 @@ final class AssetSysFacade
             ]
         );
         $this->fileSystemProvider->getTmpFileSystem()->clearPaths();
+    }
+
+    private function setupRegionOfInterest(ImageFile $imageFile, AssetFileSysUrlCreateDto $dto): void
+    {
+        $sourceCrop = $dto->getSourceCrop();
+        if ($sourceCrop instanceof AssetFileSysSourceCropDto) {
+            $this->regionOfInterestFacade->updateDefaultFromSourceCrop($imageFile, $sourceCrop);
+        }
     }
 
     private function makePublicIfRequested(AssetFile $assetFile, AbstractAssetFileSysDto $dto): void
