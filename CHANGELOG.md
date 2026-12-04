@@ -82,6 +82,7 @@
 * `FileSystemProvider` checks `instanceof` and `QueryFactoryProvider` compares the search DTO `::class` instead of `ClassUtils::getRealClass()` of the abandoned `doctrine/common`. `composer audit` ignores the abandonment of `doctrine/common`, which `anzusystems/serializer-bundle` still requires
 
 ### Fixes
+* Hold `symfony/messenger` below 8.1.10 (`conflict`), as core-dam does since #85974. With Symfony 8.2 the kernel does not boot: `Invalid Messenger routing configuration` for the transports named by `%env(MESSENGER_*_TOPIC)%`
 * `exif_metadata.common_metadata` and `image_metadata` keep their tag names as written: Symfony turned `-` into `_`, so tags such as `By-line`, `By-lineTitle`, `Caption-Abstract`, `Sub-location` and `Province-State` never matched the exiftool names and were not stored in `AssetFileMetadata::$exifData` or passed to the suggesters
 * A clean phrase of mode `replace` gives the author of the phrase that matched: `AuthorCleanPhraseProcessor::replace()` took the author of the first `replace` phrase in the list, so the credit `Name (TASR)` got the author of another phrase
 * The adm configuration (`GET /api/adm/v1/configuration` and `/configuration/ext-system/{extSystem}`) is no longer cached in the proxy: it sits behind the adm firewall and a cached copy outlived a deploy that changed it; the pub configuration keeps the proxy cache (`AdmConfigCacheSettings`, xkey `core-dam-adm-config`) for 1 hour instead of a week

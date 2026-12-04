@@ -72,6 +72,9 @@
     "symfony/polyfill-php81": "*",
     "symfony/polyfill-php82": "*"
   },
+  "conflict": {
+    "symfony/messenger": ">=8.1.10"
+  },
   "autoload": {
     "psr-4": {
       "AnzuSystems\\CoreDamBundle\\": "src"
