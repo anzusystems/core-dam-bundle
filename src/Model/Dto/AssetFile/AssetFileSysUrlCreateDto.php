@@ -27,6 +27,9 @@ final class AssetFileSysUrlCreateDto extends AbstractAssetFileSysDto
     #[Serialize]
     private array $keywords = [];
 
+    #[Serialize]
+    private ?AssetFileSysSourceCropDto $sourceCrop = null;
+
     public function hasLicence(): bool
     {
         return isset($this->licence);
@@ -76,6 +79,18 @@ final class AssetFileSysUrlCreateDto extends AbstractAssetFileSysDto
     public function setKeywords(array $keywords): self
     {
         $this->keywords = $keywords;
+
+        return $this;
+    }
+
+    public function getSourceCrop(): ?AssetFileSysSourceCropDto
+    {
+        return $this->sourceCrop;
+    }
+
+    public function setSourceCrop(?AssetFileSysSourceCropDto $sourceCrop): self
+    {
+        $this->sourceCrop = $sourceCrop;
 
         return $this;
     }
