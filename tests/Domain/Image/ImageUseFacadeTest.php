@@ -113,6 +113,46 @@ final class ImageUseFacadeTest extends CoreDamKernelTestCase
         self::assertSame($first->getImageFileId(), $second->getImageFileId());
     }
 
+    public function testNewCopyTakesTheDescriptionOfTheCaller(): void
+    {
+        $source = $this->createImage($this->createLicence(directUseAllowed: false));
+        $this->describe($source, 'Agency description');
+
+        $result = $this->useOne($source, $this->createLicence(), description: '  Editor description  ');
+
+        $copy = $this->findImage($result->getImageFileId())->getAsset();
+        self::assertSame('Editor description', $copy->getMetadata()->getCustomData()['description']);
+        self::assertSame('Agency description', $source->getAsset()->getMetadata()->getCustomData()['description']);
+    }
+
+    public function testCopyThatExistsKeepsItsDescription(): void
+    {
+        $source = $this->createImage($this->createLicence(directUseAllowed: false));
+        $target = $this->createLicence();
+        $first = $this->useOne($source, $target, description: 'First description');
+
+        $second = $this->useOne($source, $target, description: 'Second description');
+
+        self::assertSame($first->getImageFileId(), $second->getImageFileId());
+        self::assertSame(
+            'First description',
+            $this->findImage($second->getImageFileId())->getAsset()->getMetadata()->getCustomData()['description']
+        );
+    }
+
+    public function testEmptyDescriptionKeepsTheDescriptionOfTheSourceOnTheCopy(): void
+    {
+        $source = $this->createImage($this->createLicence(directUseAllowed: false));
+        $this->describe($source, 'Agency description');
+
+        $result = $this->useOne($source, $this->createLicence(), description: ' ');
+
+        self::assertSame(
+            'Agency description',
+            $this->findImage($result->getImageFileId())->getAsset()->getMetadata()->getCustomData()['description']
+        );
+    }
+
     public function testFileTakenOverFromAnotherGroupIsReusedInItsOwnGroup(): void
     {
         $firstSource = $this->createImage($this->createLicence(directUseAllowed: false, singleUseEnforced: true));
@@ -333,10 +373,15 @@ final class ImageUseFacadeTest extends CoreDamKernelTestCase
         self::fail(sprintf('Expected a forbidden operation (%s).', $detail));
     }
 
-    private function useOne(ImageFile $imageFile, ?AssetLicence $targetLicence = null, bool $forceTakeOver = false): ImageUseResultDto
-    {
+    private function useOne(
+        ImageFile $imageFile,
+        ?AssetLicence $targetLicence = null,
+        bool $forceTakeOver = false,
+        string $description = '',
+    ): ImageUseResultDto {
+        $item = $this->item($imageFile, $targetLicence, $forceTakeOver)->setDescription($description);
         $results = $this->imageUseFacade->useImages(
-            (new ImageUseRequestDto())->setItems(new ArrayCollection([$this->item($imageFile, $targetLicence, $forceTakeOver)]))
+            (new ImageUseRequestDto())->setItems(new ArrayCollection([$item]))
         )->getResults();
 
         /** @var ImageUseResultDto $result */
@@ -363,6 +408,12 @@ final class ImageUseFacadeTest extends CoreDamKernelTestCase
             ->setImageFile($imageFile)
             ->setTargetAssetLicence($targetLicence)
             ->setForceTakeOver($forceTakeOver);
+    }
+
+    private function describe(ImageFile $image, string $description): void
+    {
+        $image->getAsset()->getMetadata()->addCustomDataValue('description', $description);
+        $this->entityManager->flush();
     }
 
     private function findImage(string $imageId): ImageFile
